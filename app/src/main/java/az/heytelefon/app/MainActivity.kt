@@ -74,7 +74,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            tts?.language = Locale.forLanguageTag("az-AZ")
+            val r = tts?.setLanguage(Locale.forLanguageTag("az-AZ")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+            if (r < TextToSpeech.LANG_AVAILABLE) tts?.setLanguage(Locale.forLanguageTag("tr-TR"))
         }
     }
 
@@ -155,7 +156,7 @@ private fun HeyTelefonScreen(
                 { phrase ->
                     heard = phrase
                     listening = false
-                    val answer = handleLocalCommand(phrase)
+                    val answer = handleLocalCommand(context, phrase)
                     reply = answer.second
                     status = answer.first
                     speak(answer.second)
@@ -216,7 +217,7 @@ private fun HeyTelefonScreen(
                             { phrase ->
                                 heard = phrase
                                 listening = false
-                                val answer = handleLocalCommand(phrase)
+                                val answer = handleLocalCommand(context, phrase)
                                 reply = answer.second
                                 status = answer.first
                                 speak(answer.second)
@@ -251,11 +252,11 @@ private fun HeyTelefonScreen(
                 Spacer(Modifier.height(22.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                     QuickTile("Saat neçədir?", Icons.Rounded.History, Modifier.weight(1f)) {
-                        val answer = "Bu funksiyanı növbəti mərhələdə əlavə edəcəyik."
+                        val answer = handleLocalCommand(context, "saat").second
                         reply = answer; speak(answer)
                     }
                     QuickTile("Əmrlər", Icons.Rounded.GraphicEq, Modifier.weight(1f)) {
-                        val answer = "Hələlik de: YouTube-u aç, xəritəni aç və ya parametrləri aç."
+                        val answer = "De: YouTube, xəritə, parametrlər, zəng, kamera və ya saat."
                         reply = answer; speak(answer)
                     }
                 }
@@ -301,15 +302,24 @@ private fun QuickTile(title: String, icon: androidx.compose.ui.graphics.vector.I
     }
 }
 
-private fun handleLocalCommand(raw: String): Pair<String, String> {
-    val text = raw.lowercase(Locale("az", "AZ"))
+private fun handleLocalCommand(context: android.content.Context, raw: String): Pair<String, String> {
+    val text = raw.lowercase(Locale("az", "AZ")).replace("ı", "i")
+    fun has(vararg w: String) = w.any { it.replace("ı", "i") in text }
+    fun open(intent: Intent, ok: String): Pair<String, String> = try {
+        context.startActivity(intent)
+        Pair("ƏMR İCRA OLUNDU", ok)
+    } catch (_: Exception) {
+        Pair("XƏTA", "Bunu aça bilmədim.")
+    }
+    fun view(url: String) = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
     return when {
-        "youtube" in text -> Pair("ƏMR HAZIRDIR", "YouTube-u açmağa çalışıram.")
-        "xərit" in text || "maps" in text || "google maps" in text ->
-            Pair("ƏMR HAZIRDIR", "Xəritəni açmaq üçün növbəti mərhələdə naviqasiya modulunu qoşacağıq.")
-        "parametr" in text || "ayar" in text ->
-            Pair("ƏMR HAZIRDIR", "Telefon parametrlərini açmaq üçün növbəti mərhələdə sistem əmrlərini qoşacağıq.")
-        "salam" in text -> Pair("SALAMLAMA", "Salam! Səni eşidirəm.")
-        else -> Pair("LOKAL REJİM", "Bu əmri hələ öyrənməmişəm. İnternetli süni intellekt modulunu növbəti mərhələdə əlavə edəcəyik.")
+        has("youtube", "you tube", "yutub", "yutup") -> open(view("https://www.youtube.com"), "YouTube açılır.")
+        has("xərit", "map", "naviqa") -> open(view("geo:0,0?q="), "Xəritə açılır.")
+        has("parametr", "ayar", "tənzimləmə") -> open(Intent(android.provider.Settings.ACTION_SETTINGS), "Parametrlər açılır.")
+        has("zəng", "telefonu aç", "nömrə") -> open(Intent(Intent.ACTION_DIAL), "Zəng ekranı açılır.")
+        has("kamera", "şəkil çək") -> open(Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Kamera açılır.")
+        has("saat") -> Pair("SAAT", "Saat " + java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date()))
+        has("salam") -> Pair("SALAMLAMA", "Salam! Səni eşidirəm.")
+        else -> Pair("LOKAL REJİM", "Bu əmri hələ bilmirəm: $raw")
     }
 }
