@@ -90,7 +90,14 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
 
         recognizer?.destroy()
-        recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+        // Azərbaycan dili üçün Google tanıma xidmətini seç
+        val services = packageManager.queryIntentServices(Intent("android.speech.RecognitionService"), 0)
+            .map { it.serviceInfo }
+        val google = services.firstOrNull { it.packageName == "com.google.android.googlequicksearchbox" }
+            ?: services.firstOrNull { it.packageName.startsWith("com.google") }
+        recognizer = if (google != null)
+            SpeechRecognizer.createSpeechRecognizer(this, android.content.ComponentName(google.packageName, google.name))
+        else SpeechRecognizer.createSpeechRecognizer(this)
 
         recognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { onState?.invoke("Səni dinləyirəm…") }
@@ -116,6 +123,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "az-AZ")
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "az-AZ")
+            putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, "az-AZ")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
