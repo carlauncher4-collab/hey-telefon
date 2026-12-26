@@ -89,12 +89,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
 
         recognizer?.destroy()
-        recognizer = if (android.os.Build.VERSION.SDK_INT >= 31 &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
-        } else {
-            SpeechRecognizer.createSpeechRecognizer(this)
-        }
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this)
 
         recognizer?.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { onState?.invoke("Səni dinləyirəm…") }
@@ -104,7 +99,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             override fun onEndOfSpeech() { onState?.invoke("Səs emal edilir…") }
             override fun onError(error: Int) {
                 onState?.invoke("Dinləmə dayandı")
-                onError?.invoke("Səsi tanımaq mümkün olmadı. Yenidən yoxla.")
+                onError?.invoke("Səsi tanımaq mümkün olmadı (kod $error). Yenidən yoxla.")
             }
             override fun onResults(results: Bundle?) {
                 val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
